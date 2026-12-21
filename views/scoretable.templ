@@ -2,25 +2,31 @@ package views
 
 import "github.com/omareloui/skrewscore/internal/game"
 
-templ Scoretable(g *game.Game) {
+// Scoretable renders locked rounds. When winners is non-nil the game is over
+// and those rows are highlighted; otherwise the current leader(s) are.
+templ Scoretable(g *game.Game, winners []game.Team) {
 	if HasLockedRounds(g.Rounds) {
-		<div class="card">
-			<h3 class="card-title">Scoreboard</h3>
-			<div style="overflow-x:auto">
+		<section class="panel solid">
+			<div class="panel-head">
+				<h3>
+					if winners != nil {
+						Final scores
+					} else {
+						Scoreboard
+					}
+				</h3>
+			</div>
+			<div class="table-scroll">
 				<table class="scoreboard">
 					<thead>
 						<tr>
-							<th>Player / Team</th>
+							<th>Player</th>
 							for _, r := range g.Rounds {
 								if r.Locked {
 									<th>
-										<span>
+										<span class="rh">
 											R{ FormatRoundNumber(r.Number) }
-											if IsDoubleRound(g, r.Number) && r.LoserDoubled {
-												@QuadrupleIcon("14px", WithColor("var(--warn)"))
-											} else if IsDoubleRound(g, r.Number) || r.LoserDoubled {
-												@DoubleIcon("14px", WithColor("var(--warn)"))
-											}
+											@MultiplierIcon(g, r, "14px")
 										</span>
 									</th>
 								}
@@ -30,28 +36,54 @@ templ Scoretable(g *game.Game) {
 					</thead>
 					<tbody>
 						for i, team := range g.Teams {
-							<tr>
-								<td>{ team.DisplayName() }</td>
+							<tr class={ templ.KV("lead", (winners != nil && IsWinner(team, winners)) || (winners == nil && IsLeader(g, i))) }>
+								<td>
+									<div class="who">
+										@Avatar(team, i, true)
+										<span class="who-name" title={ team.DisplayName() }>{ team.DisplayName() }</span>
+										if (winners != nil && IsWinner(team, winners)) || (winners == nil && IsLeader(g, i)) {
+											<span class="crown" title="Leading">♛</span>
+										}
+									</div>
+								</td>
 								for _, r := range g.Rounds {
 									if r.Locked {
 										<td>
 											if i < len(r.Entries) {
-												<div class="score-cell-val">{ FormatScore(r.Entries[i].Final) }</div>
-												if r.Entries[i].CalledSkrew {
-													<div class="score-cell-tag">
-														@ShoutIcon("16px", WithColor("var(--danger)"))
-													</div>
-												}
+												<span
+													class={ "cell", templ.KV("zero", r.Entries[i].Final == 0), templ.KV("skrew", r.Entries[i].CalledSkrew) }
+													if r.Entries[i].CalledSkrew {
+														title="Called Skrew"
+													}
+												>
+													{ FormatScore(r.Entries[i].Final) }
+													if r.Entries[i].CalledSkrew {
+														<span class="mic">
+															@ShoutIcon("12px", WithColor("var(--red)"))
+														</span>
+													}
+												</span>
 											}
 										</td>
 									}
 								}
-								<td><strong>{ FormatScore(g.TotalScore(i)) }</strong></td>
+								<td><span class="total">{ FormatScore(g.TotalScore(i)) }</span></td>
 							</tr>
 						}
 					</tbody>
 				</table>
 			</div>
-		</div>
+			<div class="legend">
+				<span><i style="background:rgba(94,227,154,.35)"></i> Round win (0)</span>
+				<span>
+					@ShoutIcon("12px", WithColor("var(--red)"))
+					Called Skrew
+				</span>
+				<span>
+					@DoubleIcon("12px", WithColor("var(--hot)"))
+					Doubled round
+				</span>
+			</div>
+		</section>
 	}
 }

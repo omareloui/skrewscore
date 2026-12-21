@@ -7,88 +7,121 @@ import (
 
 templ Round(g *game.Game, r *game.Round, gameID string, errMsg string) {
 	@Sharebox(gameID)
-	<div class="progress-bar">
-		for i := 0; i < 5; i++ {
-			if i+1 < g.CurrentRound {
-				<div class="progress-pip done"></div>
-			} else if i+1 == g.CurrentRound {
-				<div class="progress-pip active"></div>
-			} else {
-				<div class="progress-pip"></div>
-			}
-		}
-	</div>
-	<div class="card">
-		<div class="section-header">
-			<h2>Round { fmt.Sprintf("%d", r.Number) }</h2>
-			if IsDoubleRound(g, r.Number) {
-				<span class="badge badge-double">
-					@DoubleIcon("14px")
-					DOUBLE ROUND
-				</span>
-			}
+	@RoundTrack(g)
+	<section class="panel">
+		<div class="panel-head">
+			<div>
+				<h2>Round { fmt.Sprintf("%d", r.Number) } <span class="muted" style="font-size:.95rem">/ { fmt.Sprintf("%d", game.TotalRounds) }</span></h2>
+				<p class="muted">Enter each hand's total, then mark who called Skrew.</p>
+			</div>
+			<div class="badges">
+				if IsDoubleRound(g, r.Number) {
+					<span class="badge badge-hot">
+						@DoubleIcon("14px", WithColor("var(--hot)"))
+						Double round
+					</span>
+				}
+				if r.LoserDoubled {
+					<span class="badge badge-hot">
+						@DoubleIcon("14px", WithColor("var(--hot)"))
+						Loser's double
+					</span>
+				}
+			</div>
 		</div>
 		if r.Number >= 3 && (r.LoserDoubled || !g.LoserDoubleUsed) {
-			<div class="field">
-				<label>Loser's Double</label>
-				<button
-					type="button"
-					class={ "btn btn-full", templ.KV("btn-danger", r.LoserDoubled), templ.KV("btn-ghost", !r.LoserDoubled) }
-					style="display:flex;slign-items:center;justify-content:center;gap:3px;"
-					hx-post={ fmt.Sprintf("/game/%s/toggle-loser-double", gameID) }
-					hx-target="#main"
-					hx-swap="innerHTML"
-				>
-					if r.LoserDoubled {
-						if IsDoubleRound(g, r.Number) {
-							@QuadrupleIcon("16px", WithColor("var(--text)"))
-							QUADRUPLE ROUND (loser doubled)
+			<button
+				type="button"
+				class={ "toggle-card", templ.KV("on", r.LoserDoubled) }
+				role="switch"
+				aria-checked={ fmt.Sprintf("%t", r.LoserDoubled) }
+				hx-post={ fmt.Sprintf("/game/%s/toggle-loser-double", gameID) }
+				hx-target="#main"
+				hx-swap="innerHTML"
+			>
+				if r.LoserDoubled && IsDoubleRound(g, r.Number) {
+					@QuadrupleIcon("30px", WithColor("var(--hot)"))
+				} else if r.LoserDoubled {
+					@DoubleIcon("30px", WithColor("var(--hot)"))
+				} else {
+					@DoubleIcon("30px", WithColor("var(--muted)"))
+				}
+				<span class="tc-body">
+					<strong>Loser's double</strong>
+					<small>
+						if r.LoserDoubled {
+							if IsDoubleRound(g, r.Number) {
+								On — this round counts ×4.
+							} else {
+								On — this round counts ×2.
+							}
+						} else if l := PreviousLosers(g, r.Number); l != "" {
+							{ l } can double this round. Once per game.
 						} else {
-							@DoubleIcon("16px", WithColor("var(--text)"))
-							DOUBLE ROUND (loser doubled)
+							Last round's highest scorer can double this round. Once per game.
 						}
-					} else {
-						Enable Loser's Double
-					}
-				</button>
-			</div>
+					</small>
+				</span>
+				<span class="switch" aria-hidden="true"></span>
+			</button>
 		}
 		if errMsg != "" {
-			<div class="err">⚠ { errMsg }</div>
+			<div class="err" role="alert">⚠ { errMsg }</div>
 		}
 		<form hx-post={ fmt.Sprintf("/game/%s/submit-round", gameID) } hx-target="#main" hx-swap="innerHTML">
-			for i, team := range g.Teams {
-				<div class="team-entry">
-					<div class="team-name">{ team.DisplayName() }</div>
-					if g.SoloMode {
-						<div class="field">
-							<label>Score</label>
-							<input type="text" inputmode="decimal" name={ fmt.Sprintf("score_%d_0", i) } placeholder="e.g. 10+5" autocomplete="off"/>
-						</div>
-					} else {
-						for pi, p := range team.Players {
-							<div class="field">
-								<label>{ p.Name }</label>
-								<input type="text" inputmode="decimal" name={ fmt.Sprintf("score_%d_%d", i, pi) } placeholder="e.g. 10+5" autocomplete="off"/>
+			<div class="entries">
+				for i, team := range g.Teams {
+					<div class="entry">
+						if g.SoloMode {
+							<div class="entry-solo">
+								@Avatar(team, i, false)
+								<label class="entry-name" for={ fmt.Sprintf("score_%d_0", i) }>{ team.DisplayName() }</label>
+								<input
+									type="text"
+									inputmode="decimal"
+									id={ fmt.Sprintf("score_%d_0", i) }
+									name={ fmt.Sprintf("score_%d_0", i) }
+									placeholder="0"
+									autocomplete="off"
+								/>
+								@skrewPick(i, team)
+							</div>
+						} else {
+							<div class="entry-head">
+								@Avatar(team, i, false)
+								<span class="entry-name">{ team.DisplayName() }</span>
+								@skrewPick(i, team)
+							</div>
+							<div class="entry-pair">
+								for pi, p := range team.Players {
+									<div>
+										<label for={ fmt.Sprintf("score_%d_%d", i, pi) }>{ p.Name }</label>
+										<input
+											type="text"
+											inputmode="decimal"
+											id={ fmt.Sprintf("score_%d_%d", i, pi) }
+											name={ fmt.Sprintf("score_%d_%d", i, pi) }
+											placeholder="0"
+											autocomplete="off"
+										/>
+									</div>
+								}
 							</div>
 						}
-					}
-				</div>
-			}
-			<div class="skrew-section">
-				<div class="field">
-					<label>Who called Skrew? <span style="color:var(--danger)">*</span></label>
-					<select name="skrew_caller" required>
-						<option value="">— Select —</option>
-						for i, team := range g.Teams {
-							<option value={ fmt.Sprintf("%d", i) }>{ team.DisplayName() }</option>
-						}
-					</select>
-				</div>
+					</div>
+				}
 			</div>
-			<div class="hint">Scores accept expressions: <code>10+5</code>, <code>3*4</code>, <code>(8+2)/2</code></div>
-			<button class="btn btn-primary btn-full" type="submit">Lock Round { fmt.Sprintf("%d", r.Number) } →</button>
+			<p class="hint">Math works: <code>10+5</code> <code>3*4</code> <code>(8+2)/2</code></p>
+			<button class="btn btn-primary btn-full btn-lg" type="submit">Lock round { fmt.Sprintf("%d", r.Number) } →</button>
 		</form>
-	</div>
-	@Scoretable(g)
+	</section>
+	@Scoretable(g, nil)
+}
+
+templ skrewPick(i int, team game.Team) {
+	<label class="skrew-pick" title={ team.DisplayName() + " called Skrew" }>
+		<input class="sr-only" type="radio" name="skrew_caller" value={ fmt.Sprintf("%d", i) } required aria-label={ team.DisplayName() + " called Skrew" }/>
+		@ShoutIcon("15px", WithColor("currentColor"))
+		<span class="lbl">Skrew</span>
+	</label>
 }

@@ -1,0 +1,49 @@
+package views
+
+import "github.com/omareloui/skrewscore/internal/game"
+
+func avatarSeat(team game.Team, idx, pi int) string {
+	if len(team.Players) > 1 {
+		return AvatarClass(idx*2 + pi)
+	}
+	return AvatarClass(idx)
+}
+
+templ Avatar(team game.Team, idx int, small bool) {
+	<span class={ "avatar", templ.KV("sm", small) } aria-hidden="true">
+		for pi, p := range team.Players {
+			<span class={ avatarSeat(team, idx, pi) }>{ Initial(p.Name) }</span>
+		}
+	</span>
+}
+
+templ RoundTrack(g *game.Game) {
+	<div class="track" aria-label="Round progress">
+		for _, r := range g.Rounds {
+			<div
+				class={ "track-card",
+					templ.KV("done", r.Locked),
+					templ.KV("active", !r.Locked && r.Number == g.CurrentRound && !g.Done),
+					templ.KV("upcoming", !r.Locked && (r.Number != g.CurrentRound || g.Done)) }
+				title={ "Round " + FormatRoundNumber(r.Number) }
+			>
+				if !r.Locked {
+					<span class={ "suit", templ.KV("red", IsRedSuit(r.Number)) }>{ Suit(r.Number) }</span>
+				}
+				{ FormatRoundNumber(r.Number) }
+				if m := RoundMultiplier(g, r); m > 1 {
+					<span class="mult">×{ FormatRoundNumber(m) }</span>
+				}
+			</div>
+		}
+	</div>
+}
+
+templ MultiplierIcon(g *game.Game, r game.Round, size string) {
+	switch RoundMultiplier(g, r) {
+		case 4:
+			@QuadrupleIcon(size, WithColor("var(--hot)"))
+		case 2:
+			@DoubleIcon(size, WithColor("var(--hot)"))
+	}
+}

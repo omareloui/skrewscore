@@ -9,80 +9,105 @@ const MIN_PLAYERS = 2
 const MIN_TEAMS = 2
 
 templ Setup() {
-	<div class="card">
-		<div class="section-header"><h2>New Game</h2></div>
-		<form method="post" action="/start">
+	<section class="panel">
+		<div class="panel-head">
+			<div>
+				<h2>New game</h2>
+				<p class="muted">Seat the players, pick the double round, deal.</p>
+			</div>
+		</div>
+		<form method="post" action="/start" id="setupForm">
 			<div class="field">
-				<label>Game Mode</label>
-				<select name="mode" onchange="toggleMode(this.value)">
-					<option value="solo">Individual Players</option>
-					<option value="pairs">Teams of 2</option>
-				</select>
+				<span class="label">Mode</span>
+				<div class="segmented" role="radiogroup">
+					<label><input class="sr-only" type="radio" name="mode" value="solo" checked onchange="toggleMode(this.value)"/>Solo</label>
+					<label><input class="sr-only" type="radio" name="mode" value="pairs" onchange="toggleMode(this.value)"/>Teams of 2</label>
+				</div>
 			</div>
 			<div class="field">
-				<label>Double Round</label>
-				<select name="double_round">
+				<span class="label">Double round <small>· scores ×2</small></span>
+				<div class="segmented rounds" role="radiogroup">
 					for i := range game.TotalRounds {
-						<option value={ fmt.Sprintf("%d", i+1) } selected?={ i+1 == 4 }>Round { i+1 }</option>
-					}
-				</select>
-			</div>
-			<div id="soloSection">
-				<label style="margin-bottom:.5rem">Players <span style="color:var(--muted)">(min { MIN_PLAYERS })</span></label>
-				<div id="playerList">
-					for i := range MIN_PLAYERS {
-						<div class="player-row"><input type="text" name="players" placeholder={ fmt.Sprintf("Player %d", i+1) } required/></div>
+						<label><input class="sr-only" type="radio" name="double_round" value={ fmt.Sprintf("%d", i+1) } checked?={ i+1 == 4 }/>{ i+1 }</label>
 					}
 				</div>
-				<button type="button" class="btn btn-ghost btn-sm" style="margin-top:.5rem" onclick="addPlayer()">+ Add Player</button>
 			</div>
-			<div id="pairsSection" style="display:none">
-				<label style="margin-bottom:.5rem">Teams <span style="color:var(--muted)">(min { MIN_TEAMS } teams)</span></label>
-				<div id="teamList">
+			<div class="field" id="soloSection">
+				<span class="label">Players <small>· at least { MIN_PLAYERS }</small></span>
+				<div class="roster" id="playerList">
 					for i := range MIN_PLAYERS {
-						<div class="card" style="padding:.75rem;margin-bottom:.5rem">
-							<div style="font-size:.8rem;color:var(--muted);margin-bottom:.4rem">Team { i+1 }</div>
-							<div class="player-row"><input type="text" name="team_p1" placeholder="Player A"/></div>
-							<div class="player-row"><input type="text" name="team_p2" placeholder="Player B"/></div>
+						<div class="roster-row">
+							<span class={ "seat", AvatarClass(i) }>{ i+1 }</span>
+							<input type="text" name="players" placeholder={ fmt.Sprintf("Player %d", i+1) } aria-label={ fmt.Sprintf("Player %d", i+1) } required autocomplete="off"/>
 						</div>
 					}
 				</div>
-				<button type="button" class="btn btn-ghost btn-sm" style="margin-top:.5rem" onclick="addTeam()">+ Add Team</button>
+				<button type="button" class="btn btn-dashed" onclick="addPlayer()">+ Add player</button>
 			</div>
-			<button class="btn btn-primary btn-full" type="submit">Start Game →</button>
+			<div class="field" id="pairsSection" hidden>
+				<span class="label">Teams <small>· at least { MIN_TEAMS }</small></span>
+				<div class="roster" id="teamList">
+					for i := range MIN_TEAMS {
+						<div class="team-block">
+							<div class="team-block-head"><span>Team { i+1 }</span></div>
+							<div class="roster-row">
+								<span class={ "seat", AvatarClass(i*2) }>A</span>
+								<input type="text" name="team_p1" placeholder="Player A" aria-label={ fmt.Sprintf("Team %d player A", i+1) } required autocomplete="off"/>
+							</div>
+							<div class="roster-row">
+								<span class={ "seat", AvatarClass(i*2+1) }>B</span>
+								<input type="text" name="team_p2" placeholder="Player B" aria-label={ fmt.Sprintf("Team %d player B", i+1) } required autocomplete="off"/>
+							</div>
+						</div>
+					}
+				</div>
+				<button type="button" class="btn btn-dashed" onclick="addTeam()">+ Add team</button>
+			</div>
+			<button class="btn btn-primary btn-full btn-lg" type="submit">Deal the cards →</button>
 		</form>
-	</div>
+	</section>
 	<script>
-		toggleMode(document.querySelector("select[name='mode']").value);
+		(function () {
+			function setSection(id, on) {
+				var el = document.getElementById(id);
+				el.hidden = !on;
+				// disabled fields are neither validated nor submitted
+				el.querySelectorAll("input").forEach(function (i) { i.disabled = !on; });
+			}
+			window.toggleMode = function (v) {
+				setSection("soloSection", v === "solo");
+				setSection("pairsSection", v === "pairs");
+			};
+			var checked = document.querySelector("input[name='mode']:checked");
+			toggleMode(checked ? checked.value : "solo");
 
-		function toggleMode(v) {
-			document.getElementById("soloSection").style.display =
-				v === "solo" ? "" : "none";
-			document.getElementById("pairsSection").style.display =
-				v === "pairs" ? "" : "none";
-		}
-		let playerCount = {{ MIN_PLAYERS }};
-		function addPlayer() {
-			playerCount++;
-			const d = document.createElement("div");
-			d.className = "player-row";
-			d.innerHTML = `<input type="text" name="players" placeholder="Player ${playerCount}" />
-				<button type="button" class="btn btn-danger btn-sm" onclick="this.parentNode.remove()">✕</button>`;
-			document.getElementById("playerList").appendChild(d);
-			document.querySelector("#playerList :last-child input").focus();
-		}
-		let teamCount = {{ MIN_TEAMS }};
-		function addTeam() {
-			teamCount++;
-			var d = document.createElement("div");
-			d.className = "card";
-			d.style = "padding:.75rem;margin-bottom:.5rem";
-			d.innerHTML = `<div style="font-size:.8rem;color:var(--muted);margin-bottom:.4rem">Team ${teamCount}</div>
-				<div class="player-row"><input type="text" name="team_p1" placeholder="Player A" /></div>
-				<div class="player-row"><input type="text" name="team_p2" placeholder="Player B" /></div>`;
+			var playerCount = {{ MIN_PLAYERS }};
+			window.addPlayer = function () {
+				playerCount++;
+				var d = document.createElement("div");
+				d.className = "roster-row";
+				d.innerHTML =
+					'<span class="seat av-' + ((playerCount - 1) % 6) + '">' + playerCount + '</span>' +
+					'<input type="text" name="players" placeholder="Player ' + playerCount + '" aria-label="Player ' + playerCount + '" autocomplete="off" />' +
+					'<button type="button" class="btn btn-icon" aria-label="Remove player" onclick="this.parentNode.remove()">✕</button>';
+				document.getElementById("playerList").appendChild(d);
+				d.querySelector("input").focus();
+			};
 
-			document.getElementById("teamList").appendChild(d);
-			document.querySelector("#teamList :nth-last-child(2) input").focus();
-		}
+			var teamCount = {{ MIN_TEAMS }};
+			window.addTeam = function () {
+				teamCount++;
+				var a = ((teamCount - 1) * 2) % 6, b = ((teamCount - 1) * 2 + 1) % 6;
+				var d = document.createElement("div");
+				d.className = "team-block";
+				d.innerHTML =
+					'<div class="team-block-head"><span>Team ' + teamCount + '</span>' +
+					'<button type="button" class="btn btn-icon" aria-label="Remove team" onclick="this.closest(\'.team-block\').remove()">✕</button></div>' +
+					'<div class="roster-row"><span class="seat av-' + a + '">A</span><input type="text" name="team_p1" placeholder="Player A" aria-label="Team ' + teamCount + ' player A" autocomplete="off" /></div>' +
+					'<div class="roster-row"><span class="seat av-' + b + '">B</span><input type="text" name="team_p2" placeholder="Player B" aria-label="Team ' + teamCount + ' player B" autocomplete="off" /></div>';
+				document.getElementById("teamList").appendChild(d);
+				d.querySelector("input").focus();
+			};
+		})();
 	</script>
 }

@@ -1,23 +1,27 @@
 package views
 
 templ Sharebox(gameID string) {
-	<div class="share-box" data-game-id={ gameID }>
-		<span style="font-size:0.78rem;color:var(--muted);flex-shrink:0">🔗 Share:</span>
+	<div class="share" data-game-id={ gameID }>
+		<span class="share-label">🔗 Share</span>
 		<span class="share-url" id="shareUrl"></span>
-		<button class="copy-btn" onclick="copyShareUrl()">Copy</button>
+		<button type="button" class="btn btn-ghost" id="copyBtn" onclick="copyShareUrl()">Copy</button>
 	</div>
 	<script>
-(function(){
-  var el = document.querySelector('.share-box[data-game-id]');
-  var u = window.location.origin + '/game/' + el.dataset.gameId;
-  document.getElementById('shareUrl').textContent = u;
-  window.copyShareUrl = function() {
-    navigator.clipboard.writeText(u).then(function(){
-      var b = document.querySelector('.copy-btn');
-      b.textContent = 'Copied!';
-      setTimeout(function(){ b.textContent = 'Copy'; }, 1500);
-    });
-  };
-})();
+	(function () {
+		var el = document.querySelector(".share[data-game-id]");
+		var u = window.location.origin + "/game/" + el.dataset.gameId;
+		document.getElementById("shareUrl").textContent = u.replace(/^https?:\/\//, "");
+		window.copyShareUrl = function () {
+			var b = document.getElementById("copyBtn");
+			if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+				navigator.share({ title: "Skrew game", url: u }).catch(function () {});
+				return;
+			}
+			navigator.clipboard.writeText(u).then(function () {
+				b.textContent = "Copied ✓";
+				setTimeout(function () { b.textContent = "Copy"; }, 1500);
+			});
+		};
+	})();
 	</script>
 }

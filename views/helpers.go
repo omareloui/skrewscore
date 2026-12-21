@@ -3,6 +3,10 @@ package views
 import (
 	"fmt"
 	"math"
+	"sort"
+	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/omareloui/skrewscore/internal/game"
 )
@@ -36,4 +40,99 @@ func IsWinner(team game.Team, winners []game.Team) bool {
 		}
 	}
 	return false
+}
+
+// RoundMultiplier returns the multiplier applied to a round (1, 2 or 4).
+func RoundMultiplier(g *game.Game, r game.Round) int {
+	m := 1
+	if IsDoubleRound(g, r.Number) {
+		m *= 2
+	}
+	if r.LoserDoubled {
+		m *= 2
+	}
+	return m
+}
+
+// AvatarClass picks a stable color class for a seat index.
+func AvatarClass(i int) string {
+	return fmt.Sprintf("av-%d", i%6)
+}
+
+// Initial returns the first letter of a name, upper-cased.
+func Initial(name string) string {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return "?"
+	}
+	r, _ := utf8.DecodeRuneInString(name)
+	return string(unicode.ToUpper(r))
+}
+
+var suits = []string{"♠", "♥", "♣", "♦", "♠"}
+
+// Suit returns a decorative card suit for a round number.
+func Suit(n int) string { return suits[(n-1)%len(suits)] }
+
+func IsRedSuit(n int) bool {
+	s := Suit(n)
+	return s == "♥" || s == "♦"
+}
+
+// IsLeader reports whether team i currently has the lowest total.
+func IsLeader(g *game.Game, i int) bool {
+	if !HasLockedRounds(g.Rounds) {
+		return false
+	}
+	min := math.Inf(1)
+	for t := range g.Teams {
+		min = math.Min(min, g.TotalScore(t))
+	}
+	return g.TotalScore(i) == min
+}
+
+// PreviousLosers names the team(s) with the highest final score in the round before n.
+func PreviousLosers(g *game.Game, n int) string {
+	if n < 2 || n-2 >= len(g.Rounds) {
+		return ""
+	}
+	prev := g.Rounds[n-2]
+	if !prev.Locked || len(prev.Entries) == 0 {
+		return ""
+	}
+	max := math.Inf(-1)
+	for _, e := range prev.Entries {
+		max = math.Max(max, e.Final)
+	}
+	var names []string
+	for i, e := range prev.Entries {
+		if e.Final == max && i < len(g.Teams) {
+			names = append(names, g.Teams[i].DisplayName())
+		}
+	}
+	return strings.Join(names, ", ")
+}
+
+type Standing struct {
+	Index int
+	Team  game.Team
+	Total float64
+	Rank  int
+}
+
+// Standings returns teams sorted by total score (lowest first), ties share a rank.
+func Standings(g *game.Game) []Standing {
+	out := make([]Standing, len(g.Teams))
+	for i, t := range g.Teams {
+		out[i] = Standing{Index: i, Team: t, Total: g.TotalScore(i)}
+	}
+	sort.SliceStable(out, func(a, b int) bool { return out[a].Total < out[b].Total })
+	for i := range out {
+		if i > 0 && out[i].Total == out[i-1].Total {
+			out[i].Rank = out[i-1].Rank
+		} else {
+			out[i].Rank = i + 1
+		}
+	}
+	return out
 }
