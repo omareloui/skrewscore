@@ -11,6 +11,7 @@ templ Done(g *game.Game, gameID string, winners []game.Team) {
 	@StandingsPanel(g)
 	@Scoretable(g, winners)
 	<form hx-post="/start-new" hx-target="#main" hx-swap="innerHTML">
+		<input type="hidden" name="game_id" value={ gameID }/>
 		<button class="btn btn-primary btn-full btn-lg" type="submit">Play again →</button>
 	</form>
 }

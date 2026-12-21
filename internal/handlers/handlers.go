@@ -94,7 +94,7 @@ func GamePreviewWS(w http.ResponseWriter, r *http.Request) {
 }
 
 func Index(w http.ResponseWriter, r *http.Request) {
-	renderFull(w, r, views.Setup())
+	renderFull(w, r, views.Setup(views.NewSetupPrefill(nil)))
 }
 
 func Start(w http.ResponseWriter, r *http.Request) {
@@ -146,7 +146,7 @@ func Start(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if len(g.Teams) < 2 {
-		render(w, r, views.Setup())
+		render(w, r, views.Setup(views.NewSetupPrefill(nil)))
 		return
 	}
 
@@ -169,8 +169,17 @@ func Start(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/game/"+g.ID, http.StatusSeeOther)
 }
 
+// StartNew renders the setup form, prefilled from the game in `game_id` when given.
 func StartNew(w http.ResponseWriter, r *http.Request) {
-	render(w, r, views.Setup())
+	var prev *game.Game
+	if id := strings.TrimSpace(r.FormValue("game_id")); id != "" {
+		g, err := mongodb.LoadGame(id)
+		if err != nil {
+			log.Println("mongodb.LoadGame:", err)
+		}
+		prev = g
+	}
+	render(w, r, views.Setup(views.NewSetupPrefill(prev)))
 }
 
 func Game(w http.ResponseWriter, r *http.Request) {

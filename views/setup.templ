@@ -8,7 +8,7 @@ import (
 const MIN_PLAYERS = 2
 const MIN_TEAMS = 2
 
-templ Setup() {
+templ Setup(pf SetupPrefill) {
 	<section class="panel">
 		<div class="panel-head">
 			<div>
@@ -20,25 +20,28 @@ templ Setup() {
 			<div class="field">
 				<span class="label">Mode</span>
 				<div class="segmented" role="radiogroup">
-					<label><input class="sr-only" type="radio" name="mode" value="solo" checked onchange="toggleMode(this.value)"/>Solo</label>
-					<label><input class="sr-only" type="radio" name="mode" value="pairs" onchange="toggleMode(this.value)"/>Teams of 2</label>
+					<label><input class="sr-only" type="radio" name="mode" value="solo" checked?={ !pf.Pairs } onchange="toggleMode(this.value)"/>Solo</label>
+					<label><input class="sr-only" type="radio" name="mode" value="pairs" checked?={ pf.Pairs } onchange="toggleMode(this.value)"/>Teams of 2</label>
 				</div>
 			</div>
 			<div class="field">
 				<span class="label">Double round <small>· scores ×2</small></span>
 				<div class="segmented rounds" role="radiogroup">
 					for i := range game.TotalRounds {
-						<label><input class="sr-only" type="radio" name="double_round" value={ fmt.Sprintf("%d", i+1) } checked?={ i+1 == 4 }/>{ i+1 }</label>
+						<label><input class="sr-only" type="radio" name="double_round" value={ fmt.Sprintf("%d", i+1) } checked?={ i+1 == pf.DoubleRound }/>{ i+1 }</label>
 					}
 				</div>
 			</div>
 			<div class="field" id="soloSection">
 				<span class="label">Players <small>· at least { MIN_PLAYERS }</small></span>
 				<div class="roster" id="playerList">
-					for i := range MIN_PLAYERS {
+					for i, name := range pf.Players {
 						<div class="roster-row">
 							<span class={ "seat", AvatarClass(i) }>{ i+1 }</span>
-							<input type="text" name="players" placeholder={ fmt.Sprintf("Player %d", i+1) } aria-label={ fmt.Sprintf("Player %d", i+1) } required autocomplete="off"/>
+							<input type="text" name="players" value={ name } placeholder={ fmt.Sprintf("Player %d", i+1) } aria-label={ fmt.Sprintf("Player %d", i+1) } required?={ i < MIN_PLAYERS } autocomplete="off"/>
+							if i >= MIN_PLAYERS {
+								<button type="button" class="btn btn-icon" aria-label="Remove player" onclick="this.parentNode.remove()">✕</button>
+							}
 						</div>
 					}
 				</div>
@@ -47,16 +50,21 @@ templ Setup() {
 			<div class="field" id="pairsSection" hidden>
 				<span class="label">Teams <small>· at least { MIN_TEAMS }</small></span>
 				<div class="roster" id="teamList">
-					for i := range MIN_TEAMS {
+					for i, pair := range pf.TeamPlayers {
 						<div class="team-block">
-							<div class="team-block-head"><span>Team { i+1 }</span></div>
+							<div class="team-block-head">
+								<span>Team { i+1 }</span>
+								if i >= MIN_TEAMS {
+									<button type="button" class="btn btn-icon" aria-label="Remove team" onclick="this.closest('.team-block').remove()">✕</button>
+								}
+							</div>
 							<div class="roster-row">
 								<span class={ "seat", AvatarClass(i*2) }>A</span>
-								<input type="text" name="team_p1" placeholder="Player A" aria-label={ fmt.Sprintf("Team %d player A", i+1) } required autocomplete="off"/>
+								<input type="text" name="team_p1" value={ pair[0] } placeholder="Player A" aria-label={ fmt.Sprintf("Team %d player A", i+1) } required?={ i < MIN_TEAMS } autocomplete="off"/>
 							</div>
 							<div class="roster-row">
 								<span class={ "seat", AvatarClass(i*2+1) }>B</span>
-								<input type="text" name="team_p2" placeholder="Player B" aria-label={ fmt.Sprintf("Team %d player B", i+1) } required autocomplete="off"/>
+								<input type="text" name="team_p2" value={ pair[1] } placeholder="Player B" aria-label={ fmt.Sprintf("Team %d player B", i+1) } required?={ i < MIN_TEAMS } autocomplete="off"/>
 							</div>
 						</div>
 					}
@@ -81,7 +89,7 @@ templ Setup() {
 			var checked = document.querySelector("input[name='mode']:checked");
 			toggleMode(checked ? checked.value : "solo");
 
-			var playerCount = {{ MIN_PLAYERS }};
+			var playerCount = {{ len(pf.Players) }};
 			window.addPlayer = function () {
 				playerCount++;
 				var d = document.createElement("div");
@@ -94,7 +102,7 @@ templ Setup() {
 				d.querySelector("input").focus();
 			};
 
-			var teamCount = {{ MIN_TEAMS }};
+			var teamCount = {{ len(pf.TeamPlayers) }};
 			window.addTeam = function () {
 				teamCount++;
 				var a = ((teamCount - 1) * 2) % 6, b = ((teamCount - 1) * 2 + 1) % 6;

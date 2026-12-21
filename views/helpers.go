@@ -153,3 +153,42 @@ func GameStatusLabel(g game.Game) string {
 	}
 	return fmt.Sprintf("Round %d/%d", g.CurrentRound, game.TotalRounds)
 }
+
+// SetupPrefill holds the values used to pre-populate the new game form.
+type SetupPrefill struct {
+	Pairs       bool
+	DoubleRound int
+	Players     []string    // solo mode names
+	TeamPlayers [][2]string // pairs mode names (A, B)
+}
+
+// NewSetupPrefill builds form defaults, copying players and config from prev when given.
+func NewSetupPrefill(prev *game.Game) SetupPrefill {
+	p := SetupPrefill{DoubleRound: 4}
+	if prev != nil {
+		if prev.DoubleRound >= 1 && prev.DoubleRound <= game.TotalRounds {
+			p.DoubleRound = prev.DoubleRound
+		}
+		p.Pairs = !prev.SoloMode
+		for _, t := range prev.Teams {
+			if prev.SoloMode {
+				if len(t.Players) > 0 {
+					p.Players = append(p.Players, t.Players[0].Name)
+				}
+				continue
+			}
+			var pair [2]string
+			for i := 0; i < len(t.Players) && i < 2; i++ {
+				pair[i] = t.Players[i].Name
+			}
+			p.TeamPlayers = append(p.TeamPlayers, pair)
+		}
+	}
+	for len(p.Players) < MIN_PLAYERS {
+		p.Players = append(p.Players, "")
+	}
+	for len(p.TeamPlayers) < MIN_TEAMS {
+		p.TeamPlayers = append(p.TeamPlayers, [2]string{})
+	}
+	return p
+}
