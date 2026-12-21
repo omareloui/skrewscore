@@ -7,6 +7,15 @@ import (
 
 templ Done(g *game.Game, gameID string, winners []game.Team) {
 	@Sharebox(gameID)
+	@Finale(g, winners)
+	@StandingsPanel(g)
+	@Scoretable(g, winners)
+	<form hx-post="/start-new" hx-target="#main" hx-swap="innerHTML">
+		<button class="btn btn-primary btn-full btn-lg" type="submit">Play again →</button>
+	</form>
+}
+
+templ Finale(g *game.Game, winners []game.Team) {
 	<div class="finale">
 		<div class="finale-card">
 			<span class="corner tl">♥<br/>A</span>
@@ -27,6 +36,9 @@ templ Done(g *game.Game, gameID string, winners []game.Team) {
 			}
 		</div>
 	</div>
+}
+
+templ StandingsPanel(g *game.Game) {
 	<section class="panel">
 		<div class="panel-head"><h3>Standings</h3></div>
 		<ol class="standings">
@@ -42,8 +54,4 @@ templ Done(g *game.Game, gameID string, winners []game.Team) {
 			}
 		</ol>
 	</section>
-	@Scoretable(g, winners)
-	<form hx-post="/start-new" hx-target="#main" hx-swap="innerHTML">
-		<button class="btn btn-primary btn-full btn-lg" type="submit">Play again →</button>
-	</form>
 }
