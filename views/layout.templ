@@ -525,6 +525,19 @@ templ Layout(content templ.Component) {
 						0 12px 24px -8px rgba(0, 0, 0, 0.7),
 						0 0 0 3px rgba(242, 181, 68, 0.45);
 				}
+				a.track-card {
+					text-decoration: none;
+					cursor: pointer;
+				}
+				a.track-card:hover {
+					border-color: var(--gold);
+				}
+				.track-card.done.viewing {
+					color: var(--gold-2);
+					border-color: var(--gold);
+					transform: translateY(-6px);
+					box-shadow: 0 0 0 3px rgba(242, 181, 68, 0.35);
+				}
 				.track-card .suit {
 					position: absolute;
 					top: 4px;
@@ -749,6 +762,11 @@ templ Layout(content templ.Component) {
 					outline: 2px solid var(--gold);
 					outline-offset: 2px;
 				}
+				.form-actions {
+					display: grid;
+					grid-template-columns: 1fr 2fr;
+					gap: 0.6rem;
+				}
 				.hint {
 					font-size: 0.8rem;
 					color: var(--muted);
@@ -806,6 +824,18 @@ templ Layout(content templ.Component) {
 					display: inline-flex;
 					align-items: center;
 					gap: 3px;
+				}
+				.scoreboard th .rh-edit {
+					color: inherit;
+					text-decoration: underline dotted;
+					text-underline-offset: 3px;
+					padding: 0.2rem 0.3rem;
+					margin: -0.2rem -0.3rem;
+					border-radius: 6px;
+				}
+				.scoreboard th .rh-edit:hover {
+					color: var(--gold-2);
+					background: var(--panel-2);
 				}
 				.scoreboard td {
 					padding: 0.6rem 0.5rem;

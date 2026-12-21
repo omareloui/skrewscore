@@ -31,11 +31,11 @@ templ PreviewBoard(g *game.Game, winners []game.Team) {
 		if g.Done {
 			@Finale(g, winners)
 			@StandingsPanel(g)
-			@Scoretable(g, winners)
+			@Scoretable(g, winners, false)
 		} else {
-			@RoundTrack(g)
-			if HasLockedRounds(g.Rounds) {
-				@Scoretable(g, nil)
+			@RoundTrack(g, 0, false)
+			if HasPlayedRounds(g.Rounds) {
+				@Scoretable(g, nil, false)
 			} else {
 				<section class="panel empty">
 					<div class="empty-cards">🂠 🂠</div>

@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"fmt"
 	"log"
-	"math"
 	"net/http"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -52,20 +52,24 @@ func GamePreviewWS(w http.ResponseWriter, r *http.Request) {
 	}
 	defer conn.Close()
 
+	// Push the board whenever its rendered HTML changes (new round, edits, end).
+	var last []byte
 	sendBoard := func(g *game.Game) error {
 		var buf bytes.Buffer
 		if err := views.PreviewBoard(g, findWinners(g)).Render(r.Context(), &buf); err != nil {
 			return err
 		}
-		return conn.WriteMessage(websocket.TextMessage, buf.Bytes())
+		if bytes.Equal(buf.Bytes(), last) {
+			return nil
+		}
+		last = buf.Bytes()
+		return conn.WriteMessage(websocket.TextMessage, last)
 	}
 
 	g, err := mongodb.LoadGame(id)
 	if err != nil || g == nil {
 		return
 	}
-	lastRound := g.CurrentRound
-	lastDone := g.Done
 	if err := sendBoard(g); err != nil {
 		return
 	}
@@ -82,12 +86,8 @@ func GamePreviewWS(w http.ResponseWriter, r *http.Request) {
 			if err != nil || g == nil {
 				return
 			}
-			if g.CurrentRound != lastRound || g.Done != lastDone {
-				lastRound = g.CurrentRound
-				lastDone = g.Done
-				if err := sendBoard(g); err != nil {
-					return
-				}
+			if err := sendBoard(g); err != nil {
+				return
 			}
 		}
 	}
@@ -183,163 +183,168 @@ func StartNew(w http.ResponseWriter, r *http.Request) {
 }
 
 func Game(w http.ResponseWriter, r *http.Request) {
-	id := extractGameID(r.URL.Path)
-	g, err := mongodb.LoadGame(id)
-	if err != nil {
-		log.Println("mongodb.LoadGame:", err)
-		http.Error(w, "DB error", http.StatusInternalServerError)
+	g, ok := loadGame(w, r)
+	if !ok {
 		return
 	}
-	if g == nil {
-		renderNotFound(w, r, views.GameNotFound())
-		return
-	}
+	renderGame(w, r, g)
+}
 
+// renderGame shows the finished screen or the current round's form.
+func renderGame(w http.ResponseWriter, r *http.Request, g *game.Game) {
 	if g.Done {
-		renderFull(w, r, views.Done(g, g.ID, findWinners(g)))
+		render(w, r, views.Done(g, g.ID, findWinners(g)))
 		return
 	}
-	renderFull(w, r, views.Round(g, g.CurrentRoundData(), g.ID, ""))
+	cur := g.CurrentRoundData()
+	render(w, r, views.Round(g, cur, g.ID, views.NewRoundForm(cur), ""))
+}
+
+// EditRound shows the score form for an already-played round, prefilled.
+func EditRound(w http.ResponseWriter, r *http.Request) {
+	g, ok := loadGame(w, r)
+	if !ok {
+		return
+	}
+	n, _ := strconv.Atoi(path.Base(r.URL.Path))
+	rd := g.RoundData(n)
+	if rd == nil || !rd.Played {
+		// Nothing to edit yet — fall back to the game itself.
+		w.Header().Set("HX-Push-Url", "/game/"+g.ID)
+		renderGame(w, r, g)
+		return
+	}
+	render(w, r, views.Round(g, rd, g.ID, views.NewRoundForm(rd), ""))
+}
+
+// targetRound resolves the round a form posts about: the "round" field when it
+// names a played round or the current one, otherwise the current round.
+func targetRound(r *http.Request, g *game.Game) *game.Round {
+	if n, err := strconv.Atoi(r.FormValue("round")); err == nil {
+		if rd := g.RoundData(n); rd != nil && (rd.Played || n == g.CurrentRound) {
+			return rd
+		}
+	}
+	return g.CurrentRoundData()
+}
+
+// formFromRequest keeps what the user typed across re-renders.
+func formFromRequest(r *http.Request, g *game.Game, rd *game.Round) views.RoundForm {
+	f := views.RoundForm{Editing: rd.Played, Values: map[string]string{}, SkrewCaller: -1}
+	for i, team := range g.Teams {
+		for pi := range team.Players {
+			k := views.ScoreKey(i, pi)
+			f.Values[k] = r.FormValue(k)
+		}
+	}
+	if n, err := strconv.Atoi(r.FormValue("skrew_caller")); err == nil {
+		f.SkrewCaller = n
+	}
+	return f
 }
 
 func ToggleLoserDouble(w http.ResponseWriter, r *http.Request) {
-	id := extractGameID(r.URL.Path)
+	r.ParseForm()
+	g, ok := loadGame(w, r)
+	if !ok {
+		return
+	}
+	rd := targetRound(r, g)
+	if rd == nil {
+		renderGame(w, r, g)
+		return
+	}
+	form := formFromRequest(r, g, rd)
 
-	g, err := mongodb.LoadGame(id)
-	if err != nil || g == nil {
-		renderNotFound(w, r, views.GameNotFound())
+	if rd.Played {
+		// Editing a played round: only flip the form state; saving applies it.
+		view := *rd
+		on := r.FormValue("loser_doubled") == "1"
+		view.LoserDoubled = !on && g.LoserDoubleAvailable(rd.Number)
+		render(w, r, views.Round(g, &view, g.ID, form, ""))
 		return
 	}
 
-	cur := g.CurrentRoundData()
-	if cur != nil {
-		if cur.LoserDoubled {
-			// turning off — free the token
-			cur.LoserDoubled = false
-			g.LoserDoubleUsed = false
-		} else if !g.LoserDoubleUsed {
-			// turning on — consume the token
-			cur.LoserDoubled = true
-			g.LoserDoubleUsed = true
-		}
-		g.Rounds[g.CurrentRound-1] = *cur
-		mongodb.SaveGame(g)
+	if rd.LoserDoubled {
+		rd.LoserDoubled = false
+	} else if g.LoserDoubleAvailable(rd.Number) {
+		rd.LoserDoubled = true
 	}
-
-	render(w, r, views.Round(g, g.CurrentRoundData(), g.ID, ""))
+	g.SyncLoserDoubleUsed()
+	if err := mongodb.SaveGame(g); err != nil {
+		log.Println("mongodb.SaveGame:", err)
+	}
+	render(w, r, views.Round(g, rd, g.ID, form, ""))
 }
 
 func SubmitRound(w http.ResponseWriter, r *http.Request) {
-	id := extractGameID(r.URL.Path)
 	r.ParseForm()
-
-	g, err := mongodb.LoadGame(id)
-	if err != nil || g == nil {
-		renderNotFound(w, r, views.GameNotFound())
+	g, ok := loadGame(w, r)
+	if !ok {
 		return
 	}
-
-	cur := g.CurrentRoundData()
-	if cur == nil || cur.Locked {
-		render(w, r, views.Round(g, cur, g.ID, "Round already locked"))
+	rd := targetRound(r, g)
+	if rd == nil {
+		renderGame(w, r, g)
 		return
+	}
+	editing := rd.Played
+	form := formFromRequest(r, g, rd)
+
+	// In edit mode the loser's double comes from the form (not yet saved).
+	view := *rd
+	if editing {
+		view.LoserDoubled = r.FormValue("loser_doubled") == "1" && g.LoserDoubleAvailable(rd.Number)
+	}
+	fail := func(msg string) {
+		render(w, r, views.Round(g, &view, g.ID, form, msg))
 	}
 
 	// Validate skrew caller (required)
 	skrewStr := strings.TrimSpace(r.FormValue("skrew_caller"))
 	if skrewStr == "" {
-		render(w, r, views.Round(g, cur, g.ID, "You must select who called Skrew"))
+		fail("You must select who called Skrew")
 		return
 	}
 	skrewCaller, convErr := strconv.Atoi(skrewStr)
 	if convErr != nil || skrewCaller < 0 || skrewCaller >= len(g.Teams) {
-		render(w, r, views.Round(g, cur, g.ID, "Invalid Skrew caller selection"))
+		fail("Invalid Skrew caller selection")
 		return
 	}
 
 	// Parse scores
-	entries := make([]game.RoundEntry, len(g.Teams))
+	rawScores := make([][]float64, len(g.Teams))
 	for i, team := range g.Teams {
-		playerCount := len(team.Players)
-		rawScores := make([]float64, playerCount)
-		for pi := 0; pi < playerCount; pi++ {
-			key := fmt.Sprintf("score_%d_%d", i, pi)
-			val := strings.TrimSpace(r.FormValue(key))
+		rawScores[i] = make([]float64, len(team.Players))
+		for pi, p := range team.Players {
+			val := strings.TrimSpace(r.FormValue(views.ScoreKey(i, pi)))
 			v, evalErr := eval.Expr(val)
 			if evalErr != nil {
-				render(w, r, views.Round(g, cur, g.ID,
-					fmt.Sprintf("Invalid score for %s: \"%s\"", team.Players[pi].Name, val)))
+				fail(fmt.Sprintf("Invalid score for %s: \"%s\"", p.Name, val))
 				return
 			}
-			rawScores[pi] = v
-		}
-
-		var teamScore float64
-		for _, s := range rawScores {
-			teamScore += s
-		}
-
-		entries[i] = game.RoundEntry{
-			RawScores:   rawScores,
-			TeamScore:   teamScore,
-			CalledSkrew: i == skrewCaller,
+			rawScores[i][pi] = v
 		}
 	}
 
-	// Find minimum team score
-	minScore := math.Inf(1)
-	for _, e := range entries {
-		if e.TeamScore < minScore {
-			minScore = e.TeamScore
+	rd.LoserDoubled = view.LoserDoubled
+	g.SyncLoserDoubleUsed()
+	g.ScoreRound(rd.Number, rawScores, skrewCaller)
+
+	if !editing {
+		if g.CurrentRound < game.TotalRounds {
+			g.CurrentRound++
+		} else {
+			g.Done = true
 		}
 	}
-
-	// Compute final scores
-	for i := range entries {
-		e := &entries[i]
-		base := e.TeamScore
-
-		// Double round: double the base first
-		if cur.Number == g.DoubleRound {
-			base *= 2
-		}
-
-		// Loser doubled: an extra ×2 on top (stacks with double round → ×4)
-		if cur.LoserDoubled {
-			base *= 2
-		}
-
-		// Skrew penalty: called skrew but NOT lowest → double (after round-4 multiplier)
-		if e.CalledSkrew && e.TeamScore != minScore {
-			base *= 2
-		}
-
-		// Lowest score(s) → 0 (including skrew caller if they won)
-		if e.TeamScore == minScore {
-			base = 0
-		}
-
-		e.Final = base
+	if err := mongodb.SaveGame(g); err != nil {
+		log.Println("mongodb.SaveGame:", err)
 	}
-
-	cur.Entries = entries
-	cur.Locked = true
-	cur.SkrewCaller = skrewCaller
-	g.Rounds[g.CurrentRound-1] = *cur
-
-	if g.CurrentRound < game.TotalRounds {
-		g.CurrentRound++
-		if err := mongodb.SaveGame(g); err != nil {
-			log.Println("mongodb.SaveGame:", err)
-		}
-		render(w, r, views.Round(g, g.CurrentRoundData(), g.ID, ""))
-	} else {
-		g.Done = true
-		if err := mongodb.SaveGame(g); err != nil {
-			log.Println("mongodb.SaveGame:", err)
-		}
-		render(w, r, views.Done(g, g.ID, findWinners(g)))
+	if editing {
+		w.Header().Set("HX-Push-Url", "/game/"+g.ID)
 	}
+	renderGame(w, r, g)
 }
 
 const gamesPerPage = 20

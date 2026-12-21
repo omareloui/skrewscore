@@ -29,6 +29,8 @@ func Router(w http.ResponseWriter, r *http.Request) {
 		handlers.ToggleLoserDouble(w, r)
 	case strings.HasPrefix(p, "/game/") && strings.HasSuffix(p, "/submit-round") && m == "POST":
 		handlers.SubmitRound(w, r)
+	case strings.HasPrefix(p, "/game/") && strings.Contains(p, "/rounds/") && m == "GET":
+		handlers.EditRound(w, r)
 	case strings.HasPrefix(p, "/game/") && strings.HasSuffix(p, "/preview/ws") && m == "GET":
 		handlers.GamePreviewWS(w, r)
 	case strings.HasPrefix(p, "/game/") && strings.HasSuffix(p, "/preview") && m == "GET":

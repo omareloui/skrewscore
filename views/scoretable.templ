@@ -4,8 +4,9 @@ import "github.com/omareloui/skrewscore/internal/game"
 
 // Scoretable renders locked rounds. When winners is non-nil the game is over
 // and those rows are highlighted; otherwise the current leader(s) are.
-templ Scoretable(g *game.Game, winners []game.Team) {
-	if HasLockedRounds(g.Rounds) {
+// When editable, round headers link to that round's edit page.
+templ Scoretable(g *game.Game, winners []game.Team, editable bool) {
+	if HasPlayedRounds(g.Rounds) {
 		<section class="panel solid">
 			<div class="panel-head">
 				<h3>
@@ -22,12 +23,27 @@ templ Scoretable(g *game.Game, winners []game.Team) {
 						<tr>
 							<th>Player</th>
 							for _, r := range g.Rounds {
-								if r.Locked {
+								if r.Played {
 									<th>
-										<span class="rh">
-											R{ FormatRoundNumber(r.Number) }
-											@MultiplierIcon(g, r, "14px")
-										</span>
+										if editable {
+											<a
+												class="rh rh-edit"
+												href={ templ.SafeURL(RoundURL(g, r.Number)) }
+												hx-get={ RoundURL(g, r.Number) }
+												hx-target="#main"
+												hx-swap="innerHTML show:window:top"
+												hx-push-url="true"
+												title={ "Edit round " + FormatRoundNumber(r.Number) }
+											>
+												R{ FormatRoundNumber(r.Number) }
+												@MultiplierIcon(g, r, "14px")
+											</a>
+										} else {
+											<span class="rh">
+												R{ FormatRoundNumber(r.Number) }
+												@MultiplierIcon(g, r, "14px")
+											</span>
+										}
 									</th>
 								}
 							}
@@ -47,7 +63,7 @@ templ Scoretable(g *game.Game, winners []game.Team) {
 									</div>
 								</td>
 								for _, r := range g.Rounds {
-									if r.Locked {
+									if r.Played {
 										<td>
 											if i < len(r.Entries) {
 												<span
@@ -83,6 +99,9 @@ templ Scoretable(g *game.Game, winners []game.Team) {
 					@DoubleIcon("12px", WithColor("var(--hot)"))
 					Doubled round
 				</span>
+				if editable {
+					<span>✎ Tap a round to fix its scores</span>
+				}
 			</div>
 		</section>
 	}

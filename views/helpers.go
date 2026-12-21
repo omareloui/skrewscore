@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -24,9 +25,9 @@ func FormatRoundNumber(n int) string {
 	return fmt.Sprintf("%d", n)
 }
 
-func HasLockedRounds(rounds []game.Round) bool {
+func HasPlayedRounds(rounds []game.Round) bool {
 	for _, r := range rounds {
-		if r.Locked {
+		if r.Played {
 			return true
 		}
 	}
@@ -81,7 +82,7 @@ func IsRedSuit(n int) bool {
 
 // IsLeader reports whether team i currently has the lowest total.
 func IsLeader(g *game.Game, i int) bool {
-	if !HasLockedRounds(g.Rounds) {
+	if !HasPlayedRounds(g.Rounds) {
 		return false
 	}
 	min := math.Inf(1)
@@ -97,7 +98,7 @@ func PreviousLosers(g *game.Game, n int) string {
 		return ""
 	}
 	prev := g.Rounds[n-2]
-	if !prev.Locked || len(prev.Entries) == 0 {
+	if !prev.Played || len(prev.Entries) == 0 {
 		return ""
 	}
 	max := math.Inf(-1)
@@ -191,4 +192,44 @@ func NewSetupPrefill(prev *game.Game) SetupPrefill {
 		p.TeamPlayers = append(p.TeamPlayers, [2]string{})
 	}
 	return p
+}
+
+// RoundForm carries the score form's state between renders.
+type RoundForm struct {
+	Editing     bool              // fixing an already-played round
+	Values      map[string]string // "score_<team>_<player>" → input text
+	SkrewCaller int               // -1 when nobody is picked
+}
+
+// ScoreKey is the input name for a player's score.
+func ScoreKey(team, player int) string { return fmt.Sprintf("score_%d_%d", team, player) }
+
+func (f RoundForm) Value(team, player int) string { return f.Values[ScoreKey(team, player)] }
+
+func (f RoundForm) Picked(team int) bool { return f.SkrewCaller == team }
+
+// NewRoundForm prefills the form from a round's stored scores.
+func NewRoundForm(r *game.Round) RoundForm {
+	f := RoundForm{Values: map[string]string{}, SkrewCaller: -1}
+	if r == nil || !r.Played {
+		return f
+	}
+	f.Editing = true
+	f.SkrewCaller = r.SkrewCaller
+	for i, e := range r.Entries {
+		for pi, v := range e.RawScores {
+			f.Values[ScoreKey(i, pi)] = strconv.FormatFloat(v, 'f', -1, 64)
+		}
+	}
+	return f
+}
+
+// RoundURL is the edit page for a played round.
+func RoundURL(g *game.Game, n int) string { return fmt.Sprintf("/game/%s/rounds/%d", g.ID, n) }
+
+func ariaCurrent(on bool) string {
+	if on {
+		return "page"
+	}
+	return "false"
 }

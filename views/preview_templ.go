@@ -122,12 +122,12 @@ func PreviewBoard(g *game.Game, winners []game.Team) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = Scoretable(g, winners).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = Scoretable(g, winners, false).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = RoundTrack(g).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = RoundTrack(g, 0, false).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -135,8 +135,8 @@ func PreviewBoard(g *game.Game, winners []game.Team) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			if HasLockedRounds(g.Rounds) {
-				templ_7745c5c3_Err = Scoretable(g, nil).Render(ctx, templ_7745c5c3_Buffer)
+			if HasPlayedRounds(g.Rounds) {
+				templ_7745c5c3_Err = Scoretable(g, nil, false).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

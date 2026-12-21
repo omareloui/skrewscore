@@ -17,26 +17,48 @@ templ Avatar(team game.Team, idx int, small bool) {
 	</span>
 }
 
-templ RoundTrack(g *game.Game) {
+// RoundTrack shows round progress. viewing is the round on screen (0 for none);
+// played rounds link to their edit page when linked is true.
+templ RoundTrack(g *game.Game, viewing int, linked bool) {
 	<div class="track" aria-label="Round progress">
 		for _, r := range g.Rounds {
-			<div
-				class={ "track-card",
-					templ.KV("done", r.Locked),
-					templ.KV("active", !r.Locked && r.Number == g.CurrentRound && !g.Done),
-					templ.KV("upcoming", !r.Locked && (r.Number != g.CurrentRound || g.Done)) }
-				title={ "Round " + FormatRoundNumber(r.Number) }
-			>
-				if !r.Locked {
-					<span class={ "suit", templ.KV("red", IsRedSuit(r.Number)) }>{ Suit(r.Number) }</span>
-				}
-				{ FormatRoundNumber(r.Number) }
-				if m := RoundMultiplier(g, r); m > 1 {
-					<span class="mult">×{ FormatRoundNumber(m) }</span>
-				}
-			</div>
+			if linked && r.Played {
+				<a
+					class={ "track-card", "done", templ.KV("viewing", r.Number == viewing) }
+					href={ templ.SafeURL(RoundURL(g, r.Number)) }
+					hx-get={ RoundURL(g, r.Number) }
+					hx-target="#main"
+					hx-swap="innerHTML show:window:top"
+					hx-push-url="true"
+					title={ "Edit round " + FormatRoundNumber(r.Number) }
+					aria-current={ ariaCurrent(r.Number == viewing) }
+				>
+					@trackCardBody(g, r)
+				</a>
+			} else {
+				<div
+					class={ "track-card",
+						templ.KV("done", r.Played),
+						templ.KV("viewing", r.Played && r.Number == viewing),
+						templ.KV("active", !r.Played && r.Number == g.CurrentRound && !g.Done),
+						templ.KV("upcoming", !r.Played && (r.Number != g.CurrentRound || g.Done)) }
+					title={ "Round " + FormatRoundNumber(r.Number) }
+				>
+					@trackCardBody(g, r)
+				</div>
+			}
 		}
 	</div>
+}
+
+templ trackCardBody(g *game.Game, r game.Round) {
+	if !r.Played {
+		<span class={ "suit", templ.KV("red", IsRedSuit(r.Number)) }>{ Suit(r.Number) }</span>
+	}
+	{ FormatRoundNumber(r.Number) }
+	if m := RoundMultiplier(g, r); m > 1 {
+		<span class="mult">×{ FormatRoundNumber(m) }</span>
+	}
 }
 
 templ MultiplierIcon(g *game.Game, r game.Round, size string) {

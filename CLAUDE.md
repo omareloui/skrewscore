@@ -32,8 +32,9 @@ Both env vars are optional and default to the values above.
 | POST   | `/start-new`                  | HTMX: return setup partial         |
 | GET    | `/games?page=<n>`             | Hidden paginated list of all games (not linked in UI, `noindex`) |
 | GET    | `/game/<uuid>`                | View/edit game in progress or done |
-| POST   | `/game/<id>/toggle-loser-double` | Toggle the loser's double for the round |
-| POST   | `/game/<id>/submit-round`        | Lock a round with scores                |
+| GET    | `/game/<id>/rounds/<n>`          | Edit an already-played round (prefilled) |
+| POST   | `/game/<id>/toggle-loser-double` | Toggle loser's double (`round` field; for played rounds only flips form state until saved) |
+| POST   | `/game/<id>/submit-round`        | Save a round's scores (`round` field; editing a played round recomputes it, doesn't advance) |
 
 Each game gets a nano ID on creation. Anyone with the `/game/<id>` link has full edit access.
 

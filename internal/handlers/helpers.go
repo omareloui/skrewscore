@@ -8,6 +8,7 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/omareloui/skrewscore/internal/game"
+	"github.com/omareloui/skrewscore/internal/mongodb"
 	"github.com/omareloui/skrewscore/views"
 )
 
@@ -25,8 +26,9 @@ func renderPartial(w http.ResponseWriter, r *http.Request, content templ.Compone
 	}
 }
 
+// isHTMX reports a partial-swap request. History restores need the full page.
 func isHTMX(r *http.Request) bool {
-	return r.Header.Get("HX-Request") == "true"
+	return r.Header.Get("HX-Request") == "true" && r.Header.Get("HX-History-Restore-Request") != "true"
 }
 
 // render picks full layout for direct navigation, partial for HTMX swaps.
@@ -79,4 +81,19 @@ func findWinners(g *game.Game) []game.Team {
 		}
 	}
 	return winners
+}
+
+// loadGame fetches the game named in the URL, writing an error page when it can't.
+func loadGame(w http.ResponseWriter, r *http.Request) (*game.Game, bool) {
+	g, err := mongodb.LoadGame(extractGameID(r.URL.Path))
+	if err != nil {
+		log.Println("mongodb.LoadGame:", err)
+		http.Error(w, "DB error", http.StatusInternalServerError)
+		return nil, false
+	}
+	if g == nil {
+		renderNotFound(w, r, views.GameNotFound())
+		return nil, false
+	}
+	return g, true
 }
