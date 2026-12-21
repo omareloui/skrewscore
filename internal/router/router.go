@@ -5,12 +5,18 @@ import (
 	"strings"
 
 	"github.com/omareloui/skrewscore/internal/handlers"
+	"github.com/omareloui/skrewscore/static"
 )
+
+var staticFiles = http.FileServerFS(static.FS)
 
 func Router(w http.ResponseWriter, r *http.Request) {
 	p, m := r.URL.Path, r.Method
 
 	switch {
+	case (p == "/favicon.svg" || p == "/favicon.ico" || p == "/apple-touch-icon.png") && m == "GET":
+		w.Header().Set("Cache-Control", "public, max-age=604800")
+		staticFiles.ServeHTTP(w, r)
 	case p == "/" && m == "GET":
 		handlers.Index(w, r)
 	case p == "/start" && m == "POST":
