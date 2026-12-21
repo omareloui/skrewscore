@@ -107,7 +107,7 @@ func Game(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if g == nil {
-		renderFull(w, r, views.NotFound())
+		renderNotFound(w, r, views.GameNotFound())
 		return
 	}
 
@@ -123,7 +123,7 @@ func ToggleLoserDouble(w http.ResponseWriter, r *http.Request) {
 
 	g, err := mongodb.LoadGame(id)
 	if err != nil || g == nil {
-		render(w, r, views.NotFound())
+		renderNotFound(w, r, views.GameNotFound())
 		return
 	}
 
@@ -152,7 +152,7 @@ func SubmitRound(w http.ResponseWriter, r *http.Request) {
 
 	g, err := mongodb.LoadGame(id)
 	if err != nil || g == nil {
-		render(w, r, views.NotFound())
+		renderNotFound(w, r, views.GameNotFound())
 		return
 	}
 

@@ -24,6 +24,6 @@ func Router(w http.ResponseWriter, r *http.Request) {
 	case strings.HasPrefix(p, "/game/") && m == "GET":
 		handlers.Game(w, r)
 	default:
-		http.NotFound(w, r)
+		handlers.NotFound(w, r)
 	}
 }

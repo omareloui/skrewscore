@@ -38,6 +38,25 @@ func render(w http.ResponseWriter, r *http.Request, content templ.Component) {
 	}
 }
 
+// renderNotFound renders a 404 page. Full-page loads get a real 404 status;
+// HTMX requests keep 200 so the partial still gets swapped in.
+func renderNotFound(w http.ResponseWriter, r *http.Request, content templ.Component) {
+	w.Header().Set("Content-Type", "text/html")
+	if isHTMX(r) {
+		renderPartial(w, r, content)
+		return
+	}
+	w.WriteHeader(http.StatusNotFound)
+	if err := views.Layout(content).Render(r.Context(), w); err != nil {
+		log.Println("template error:", err)
+	}
+}
+
+// NotFound handles any unmatched route.
+func NotFound(w http.ResponseWriter, r *http.Request) {
+	renderNotFound(w, r, views.PageNotFound())
+}
+
 func extractGameID(path string) string {
 	path = strings.TrimPrefix(path, "/game/")
 	if before, _, ok := strings.Cut(path, "/"); ok {

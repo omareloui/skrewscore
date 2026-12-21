@@ -1,10 +1,19 @@
 package views
 
-templ NotFound() {
+templ NotFound(title, message string) {
 	<section class="panel empty">
+		<div class="empty-code">404</div>
 		<div class="empty-cards">🃏</div>
-		<h2>Game not found</h2>
-		<p class="muted">This game link is invalid or has expired.</p>
+		<h2>{ title }</h2>
+		<p class="muted">{ message }</p>
 		<a href="/" class="btn btn-primary">Start a new game →</a>
 	</section>
+}
+
+templ GameNotFound() {
+	@NotFound("Game not found", "This game link is invalid or has expired.")
+}
+
+templ PageNotFound() {
+	@NotFound("Page not found", "Looks like this card isn't in the deck.")
 }
