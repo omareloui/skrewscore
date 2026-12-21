@@ -59,3 +59,28 @@ func LoadGame(id string) (*game.Game, error) {
 	}
 	return &g, err
 }
+
+// ListGames returns a page of games (newest first) and the total game count.
+func ListGames(skip, limit int64) ([]game.Game, int64, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	total, err := gamesCol.CountDocuments(ctx, bson.M{})
+	if err != nil {
+		return nil, 0, err
+	}
+
+	opts := options.Find().
+		SetSort(bson.D{{Key: "created_at", Value: -1}}).
+		SetSkip(skip).
+		SetLimit(limit)
+	cur, err := gamesCol.Find(ctx, bson.M{}, opts)
+	if err != nil {
+		return nil, 0, err
+	}
+	var games []game.Game
+	if err := cur.All(ctx, &games); err != nil {
+		return nil, 0, err
+	}
+	return games, total, nil
+}

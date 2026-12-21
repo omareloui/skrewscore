@@ -136,3 +136,20 @@ func Standings(g *game.Game) []Standing {
 	}
 	return out
 }
+
+// GameTeamsLabel joins all team names for list display.
+func GameTeamsLabel(g game.Game) string {
+	names := make([]string, len(g.Teams))
+	for i, t := range g.Teams {
+		names[i] = t.DisplayName()
+	}
+	return strings.Join(names, " vs ")
+}
+
+// GameStatusLabel describes a game's progress.
+func GameStatusLabel(g game.Game) string {
+	if g.Done {
+		return "Done"
+	}
+	return fmt.Sprintf("Round %d/%d", g.CurrentRound, game.TotalRounds)
+}

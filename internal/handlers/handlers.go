@@ -258,3 +258,28 @@ func SubmitRound(w http.ResponseWriter, r *http.Request) {
 		render(w, r, views.Done(g, g.ID, findWinners(g)))
 	}
 }
+
+const gamesPerPage = 20
+
+// AllGames lists every game, paginated. Not linked anywhere in the UI.
+func AllGames(w http.ResponseWriter, r *http.Request) {
+	page, err := strconv.Atoi(r.URL.Query().Get("page"))
+	if err != nil || page < 1 {
+		page = 1
+	}
+
+	games, total, err := mongodb.ListGames(int64((page-1)*gamesPerPage), gamesPerPage)
+	if err != nil {
+		log.Println("mongodb.ListGames:", err)
+		http.Error(w, "DB error", http.StatusInternalServerError)
+		return
+	}
+
+	totalPages := int((total + gamesPerPage - 1) / gamesPerPage)
+	if totalPages < 1 {
+		totalPages = 1
+	}
+
+	w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+	renderFull(w, r, views.GamesList(games, page, totalPages, int(total)))
+}

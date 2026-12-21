@@ -1,0 +1,46 @@
+package views
+
+import (
+	"fmt"
+	"github.com/omareloui/skrewscore/internal/game"
+)
+
+templ GamesList(games []game.Game, page, totalPages, total int) {
+	<section class="panel">
+		<div class="panel-head">
+			<h3>All games</h3>
+			<p class="muted">{ fmt.Sprintf("%d total · page %d of %d", total, page, totalPages) }</p>
+		</div>
+		if len(games) == 0 {
+			<p class="muted">No games here.</p>
+		} else {
+			<ol class="standings games-list">
+				for _, g := range games {
+					<li>
+						<a class="games-link" href={ templ.SafeURL("/game/" + g.ID) }>
+							<div class="who">
+								<span class="who-name">{ GameTeamsLabel(g) }</span>
+								<span class="muted games-meta">
+									{ g.CreatedAt.Local().Format("Jan 2, 2006 · 15:04") } · { g.ID }
+								</span>
+							</div>
+							<span class="badge">{ GameStatusLabel(g) }</span>
+						</a>
+					</li>
+				}
+			</ol>
+		}
+		if totalPages > 1 {
+			<nav class="pager">
+				if page > 1 {
+					<a class="btn btn-ghost" href={ templ.SafeURL(fmt.Sprintf("/games?page=%d", page-1)) }>← Newer</a>
+				} else {
+					<span></span>
+				}
+				if page < totalPages {
+					<a class="btn btn-ghost" href={ templ.SafeURL(fmt.Sprintf("/games?page=%d", page+1)) }>Older →</a>
+				}
+			</nav>
+		}
+	</section>
+}

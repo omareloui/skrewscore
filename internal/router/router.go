@@ -15,6 +15,8 @@ func Router(w http.ResponseWriter, r *http.Request) {
 		handlers.Index(w, r)
 	case p == "/start" && m == "POST":
 		handlers.Start(w, r)
+	case p == "/games" && m == "GET":
+		handlers.AllGames(w, r)
 	case p == "/start-new" && m == "POST":
 		handlers.StartNew(w, r)
 	case strings.HasPrefix(p, "/game/") && strings.HasSuffix(p, "/toggle-loser-double") && m == "POST":

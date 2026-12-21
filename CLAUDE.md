@@ -30,6 +30,7 @@ Both env vars are optional and default to the values above.
 | GET    | `/`                           | Setup page (new game form)         |
 | POST   | `/start`                      | Create game → redirect to game URL |
 | POST   | `/start-new`                  | HTMX: return setup partial         |
+| GET    | `/games?page=<n>`             | Hidden paginated list of all games (not linked in UI, `noindex`) |
 | GET    | `/game/<uuid>`                | View/edit game in progress or done |
 | POST   | `/game/<id>/toggle-loser-double` | Toggle the loser's double for the round |
 | POST   | `/game/<id>/submit-round`        | Lock a round with scores                |
