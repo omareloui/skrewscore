@@ -3,13 +3,23 @@ package eval
 import (
 	"fmt"
 	"go/ast"
+	"math"
 	"go/parser"
 	"go/token"
 	"strconv"
 	"strings"
 )
 
+// Expr evaluates a score expression. The result is always finite.
 func Expr(expr string) (float64, error) {
+	v, err := expr0(expr)
+	if err == nil && (math.IsInf(v, 0) || math.IsNaN(v)) {
+		return 0, fmt.Errorf("invalid expression: %s", expr)
+	}
+	return v, err
+}
+
+func expr0(expr string) (float64, error) {
 	expr = strings.TrimSpace(expr)
 	if expr == "" {
 		return 0, nil

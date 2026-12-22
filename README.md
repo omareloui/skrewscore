@@ -6,7 +6,7 @@ A web-based score tracker for **سكرو (Skrew)**, the card game by [Yahya Azza
 
 - **Backend:** Go (stdlib `net/http`)
 - **Frontend:** HTMX 1.9 + vanilla CSS
-- **Database:** MongoDB
+- **Database:** SQLite
 - **Templating:** [Templ](https://templ.guide/)
 
 ## Getting Started
@@ -21,7 +21,9 @@ make templ  # Generate templates
 make        # Run the app
 ```
 
-Both env vars are optional and fall back to defaults.
+Env vars are optional: `DB_PATH` (default `data/skrewscore.db`), `ADDR`/`PORT` (default `:8080`).
+
+Live at <https://skrewscore.omareloui.com>; deployed on push to `main` (see [`aws/README.md`](aws/README.md)).
 
 ## URL Structure
 

@@ -17,6 +17,8 @@ func Router(w http.ResponseWriter, r *http.Request) {
 	case (p == "/favicon.svg" || p == "/favicon.ico" || p == "/apple-touch-icon.png") && m == "GET":
 		w.Header().Set("Cache-Control", "public, max-age=604800")
 		staticFiles.ServeHTTP(w, r)
+	case p == "/health" && m == "GET":
+		handlers.Health(w, r)
 	case p == "/" && m == "GET":
 		handlers.Index(w, r)
 	case p == "/start" && m == "POST":

@@ -3,13 +3,13 @@
 ## Project Overview
 
 A web-based score tracker for the **سكرو (Skrew)** card game, created by Egyptian YouTuber Yahya Azzam.
-Built with **Go + HTMX**, persisted in **MongoDB**.
+Built with **Go + HTMX**, persisted in **SQLite**. Hosted on the pantheon AWS host at `https://skrewscore.omareloui.com` (see `aws/README.md`).
 
 ### Stack
 
 - **Backend:** Go (stdlib `net/http`, `go/parser` for expression eval)
 - **Frontend:** HTMX 1.9 + vanilla CSS (no JS framework)
-- **Database:** MongoDB — one collection `skrew.games`
+- **Database:** SQLite (`modernc.org/sqlite`, pure Go) — one table `games` holding each game as a JSON document (`internal/store`, migrations in `internal/store/migrations`)
 - **Routing:** Manual router in `router()`, no external router library
 
 ### Running
@@ -21,12 +21,13 @@ make templ # Generates the templates
 make # Runs the app
 ```
 
-Both env vars are optional and default to the values above.
+Env vars (all optional): `DB_PATH` (default `data/skrewscore.db`), `ADDR` (default `:$PORT`), `PORT` (default `8080`). Tests: `go test ./...`.
 
 ### URL Structure
 
 | Method | Path                          | Description                        |
 | ------ | ----------------------------- | ---------------------------------- |
+| GET    | `/health`                     | `{"status","commit"}` (DB ping)   |
 | GET    | `/`                           | Setup page (new game form)         |
 | POST   | `/start`                      | Create game → redirect to game URL |
 | POST   | `/start-new`                  | HTMX: return setup partial         |
@@ -41,8 +42,9 @@ Each game gets a nano ID on creation. Anyone with the `/game/<id>` link has full
 ### Key Design Decisions
 
 - **No sessions/auth** — the UUID in the URL is the only access control.
-- **Full upsert on every mutation** — `saveGame()` does a MongoDB `ReplaceOne` with upsert. Simple, no partial updates.
-- **Expression eval** — scores are parsed using Go's `go/parser` AST, supporting `+`, `-`, `*`, `/`, parentheses, and unary minus. No `eval` or unsafe exec.
+- **Full upsert on every mutation** — `SaveGame()` writes the whole game as JSON (`INSERT … ON CONFLICT DO UPDATE`). Simple, no partial updates.
+- **Expression eval** — scores are parsed using Go's `go/parser` AST, supporting `+`, `-`, `*`, `/`, parentheses, and unary minus. No `eval` or unsafe exec. Results must be finite (JSON can't hold Inf/NaN).
+- **Deploys** — pushing to `main` runs `.github/workflows/deploy.yml` (test → arm64 image → ECR `skrewscore` → `skrewscore-task` on the pantheon cluster). Data lives at `/srv/pantheon/skrewscore/data` on the host.
 - **HTMX partials vs full render** — handlers check `HX-Request` header. HTMX requests get the named partial template; direct browser navigation gets the full layout wrapper.
 
 ---

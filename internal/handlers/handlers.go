@@ -14,7 +14,6 @@ import (
 	gonanoid "github.com/matoous/go-nanoid/v2"
 	"github.com/omareloui/skrewscore/internal/eval"
 	"github.com/omareloui/skrewscore/internal/game"
-	"github.com/omareloui/skrewscore/internal/mongodb"
 	"github.com/omareloui/skrewscore/views"
 )
 
@@ -29,9 +28,9 @@ var wsUpgrader = websocket.Upgrader{
 
 func GamePreview(w http.ResponseWriter, r *http.Request) {
 	id := extractGameID(r.URL.Path)
-	g, err := mongodb.LoadGame(id)
+	g, err := DB.LoadGame(id)
 	if err != nil {
-		log.Println("mongodb.LoadGame:", err)
+		log.Println("store.LoadGame:", err)
 		http.Error(w, "DB error", http.StatusInternalServerError)
 		return
 	}
@@ -66,7 +65,7 @@ func GamePreviewWS(w http.ResponseWriter, r *http.Request) {
 		return conn.WriteMessage(websocket.TextMessage, last)
 	}
 
-	g, err := mongodb.LoadGame(id)
+	g, err := DB.LoadGame(id)
 	if err != nil || g == nil {
 		return
 	}
@@ -82,7 +81,7 @@ func GamePreviewWS(w http.ResponseWriter, r *http.Request) {
 		case <-r.Context().Done():
 			return
 		case <-ticker.C:
-			g, err = mongodb.LoadGame(id)
+			g, err = DB.LoadGame(id)
 			if err != nil || g == nil {
 				return
 			}
@@ -160,8 +159,8 @@ func Start(w http.ResponseWriter, r *http.Request) {
 	}
 	g.CurrentRound = 1
 
-	if err := mongodb.SaveGame(g); err != nil {
-		log.Println("mongodb.SaveGame:", err)
+	if err := DB.SaveGame(g); err != nil {
+		log.Println("store.SaveGame:", err)
 		http.Error(w, "Failed to save game", http.StatusInternalServerError)
 		return
 	}
@@ -173,9 +172,9 @@ func Start(w http.ResponseWriter, r *http.Request) {
 func StartNew(w http.ResponseWriter, r *http.Request) {
 	var prev *game.Game
 	if id := strings.TrimSpace(r.FormValue("game_id")); id != "" {
-		g, err := mongodb.LoadGame(id)
+		g, err := DB.LoadGame(id)
 		if err != nil {
-			log.Println("mongodb.LoadGame:", err)
+			log.Println("store.LoadGame:", err)
 		}
 		prev = g
 	}
@@ -271,8 +270,8 @@ func ToggleLoserDouble(w http.ResponseWriter, r *http.Request) {
 		rd.LoserDoubled = true
 	}
 	g.SyncLoserDoubleUsed()
-	if err := mongodb.SaveGame(g); err != nil {
-		log.Println("mongodb.SaveGame:", err)
+	if err := DB.SaveGame(g); err != nil {
+		log.Println("store.SaveGame:", err)
 	}
 	render(w, r, views.Round(g, rd, g.ID, form, ""))
 }
@@ -338,8 +337,8 @@ func SubmitRound(w http.ResponseWriter, r *http.Request) {
 			g.Done = true
 		}
 	}
-	if err := mongodb.SaveGame(g); err != nil {
-		log.Println("mongodb.SaveGame:", err)
+	if err := DB.SaveGame(g); err != nil {
+		log.Println("store.SaveGame:", err)
 	}
 	if editing {
 		w.Header().Set("HX-Push-Url", "/game/"+g.ID)
@@ -356,9 +355,9 @@ func AllGames(w http.ResponseWriter, r *http.Request) {
 		page = 1
 	}
 
-	games, total, err := mongodb.ListGames(int64((page-1)*gamesPerPage), gamesPerPage)
+	games, total, err := DB.ListGames(int64((page-1)*gamesPerPage), gamesPerPage)
 	if err != nil {
-		log.Println("mongodb.ListGames:", err)
+		log.Println("store.ListGames:", err)
 		http.Error(w, "DB error", http.StatusInternalServerError)
 		return
 	}

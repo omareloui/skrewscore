@@ -1,16 +1,22 @@
 package handlers
 
 import (
+	"context"
+	"encoding/json"
 	"log"
 	"math"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/a-h/templ"
 	"github.com/omareloui/skrewscore/internal/game"
-	"github.com/omareloui/skrewscore/internal/mongodb"
+	"github.com/omareloui/skrewscore/internal/store"
 	"github.com/omareloui/skrewscore/views"
 )
+
+// DB is where games are kept; set by main before serving.
+var DB *store.Store
 
 func renderFull(w http.ResponseWriter, r *http.Request, content templ.Component) {
 	w.Header().Set("Content-Type", "text/html")
@@ -85,9 +91,9 @@ func findWinners(g *game.Game) []game.Team {
 
 // loadGame fetches the game named in the URL, writing an error page when it can't.
 func loadGame(w http.ResponseWriter, r *http.Request) (*game.Game, bool) {
-	g, err := mongodb.LoadGame(extractGameID(r.URL.Path))
+	g, err := DB.LoadGame(extractGameID(r.URL.Path))
 	if err != nil {
-		log.Println("mongodb.LoadGame:", err)
+		log.Println("store.LoadGame:", err)
 		http.Error(w, "DB error", http.StatusInternalServerError)
 		return nil, false
 	}
@@ -96,4 +102,21 @@ func loadGame(w http.ResponseWriter, r *http.Request) (*game.Game, bool) {
 		return nil, false
 	}
 	return g, true
+}
+
+// Commit is the git commit the binary was built from, served by /health.
+var Commit = "dev"
+
+// Health reports whether the database answers, and the running commit.
+func Health(w http.ResponseWriter, r *http.Request) {
+	status, code := "ok", http.StatusOK
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	if err := DB.Ping(ctx); err != nil {
+		status, code = "db unavailable", http.StatusServiceUnavailable
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(code)
+	json.NewEncoder(w).Encode(map[string]string{"status": status, "commit": Commit})
 }

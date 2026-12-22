@@ -9,11 +9,11 @@ import (
 const TotalRounds = 5
 
 type Player struct {
-	Name string `bson:"name"`
+	Name string `json:"name"`
 }
 
 type Team struct {
-	Players []Player `bson:"players"`
+	Players []Player `json:"players"`
 }
 
 func (t Team) DisplayName() string {
@@ -25,30 +25,30 @@ func (t Team) DisplayName() string {
 }
 
 type RoundEntry struct {
-	RawScores   []float64 `bson:"raw_scores"`
-	TeamScore   float64   `bson:"team_score"`
-	CalledSkrew bool      `bson:"called_skrew"`
-	Final       float64   `bson:"final"`
+	RawScores   []float64 `json:"raw_scores"`
+	TeamScore   float64   `json:"team_score"`
+	CalledSkrew bool      `json:"called_skrew"`
+	Final       float64   `json:"final"`
 }
 
 type Round struct {
-	Number       int          `bson:"number"`
-	Entries      []RoundEntry `bson:"entries"`
-	Played       bool         `bson:"locked"` // scores entered; still editable
-	SkrewCaller  int          `bson:"skrew_caller"`
-	LoserDoubled bool         `bson:"loser_doubled"`
+	Number       int          `json:"number"`
+	Entries      []RoundEntry `json:"entries"`
+	Played       bool         `json:"played"` // scores entered; still editable
+	SkrewCaller  int          `json:"skrew_caller"`
+	LoserDoubled bool         `json:"loser_doubled"`
 }
 
 type Game struct {
-	ID              string    `bson:"_id"`
-	Teams           []Team    `bson:"teams"`
-	SoloMode        bool      `bson:"solo_mode"`
-	Rounds          []Round   `bson:"rounds"`
-	CurrentRound    int       `bson:"current_round"`
-	DoubleRound     int       `bson:"double_round"`
-	LoserDoubleUsed bool      `bson:"loser_double_used"`
-	Done            bool      `bson:"done"`
-	CreatedAt       time.Time `bson:"created_at"`
+	ID              string    `json:"id"`
+	Teams           []Team    `json:"teams"`
+	SoloMode        bool      `json:"solo_mode"`
+	Rounds          []Round   `json:"rounds"`
+	CurrentRound    int       `json:"current_round"`
+	DoubleRound     int       `json:"double_round"`
+	LoserDoubleUsed bool      `json:"loser_double_used"`
+	Done            bool      `json:"done"`
+	CreatedAt       time.Time `json:"created_at"`
 }
 
 func (g *Game) TotalScore(teamIdx int) float64 {
